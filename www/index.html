@@ -181,6 +181,7 @@
   summary.lp-reg .lp-count{flex:0 0 auto;font:600 10px/1 -apple-system,system-ui,sans-serif;letter-spacing:.02em;
     color:var(--muted);background:rgba(127,160,200,.14);border-radius:9px;padding:3px 7px}
   .lp-greg>.lp-lang{padding-left:22px}
+  .lp-solo{border-bottom:1px solid var(--line);margin-bottom:2px}   /* English, standalone above the region accordion */
   .lp-lang{display:flex;align-items:center;gap:8px;width:100%;text-align:left;border:0;border-radius:9px;
     background:transparent;color:var(--ink);font:600 15px/1.25 -apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif;
     padding:11px 10px;cursor:pointer}
@@ -217,21 +218,20 @@
   .recent-ranges button{flex:1 1 auto;border:1px solid var(--line);background:#0c1120;color:var(--ink);
     border-radius:8px;padding:8px 6px;font-size:12.5px;cursor:pointer;min-width:60px}
   .recent-ranges button.on{background:var(--accent);color:var(--void);border-color:var(--accent)}
-  #homes{position:absolute;top:14px;right:14px;width:225px;background:var(--panel);
-    border:1px solid var(--line);border-radius:11px;padding:11px 12px;font-size:13px;z-index:10}
-  #homes h2{font:600 12px/1 -apple-system,system-ui,sans-serif;letter-spacing:.06em;
-    text-transform:uppercase;color:var(--muted);margin:0 0 8px}
-  #homes .empty{color:var(--muted);font-size:12px}
-  #homes .h{display:flex;align-items:center;gap:7px;padding:5px 0;border-top:1px solid var(--line)}
-  #homes .h:first-of-type{border-top:0}
-  #homes .dot{width:9px;height:9px;border-radius:50%;background:var(--home);flex:0 0 auto}
-  #homes .nm{flex:1 1 auto;cursor:pointer;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-  #homes .nm:hover{color:var(--home)}
-  #homes .co{color:var(--muted);font-size:10.5px;font-variant-numeric:tabular-nums;white-space:nowrap}
-  #homes .x{cursor:pointer;color:var(--muted);border:0;background:none;font-size:15px;line-height:1;padding:0 2px}
-  #homes .x:hover{color:var(--storm)}
-  #homes .warn{cursor:pointer;color:var(--muted);border:0;background:none;font-size:13px;line-height:1;padding:0 2px}
-  #homes .warn:hover{color:var(--accent)}
+  /* saved-home rows live in the top-left Home dropdown (#homeList). The whole row is the tap target
+     (a plain span with no cursor:pointer would not fire a click on iOS) — the ⚠/× buttons sit above it. */
+  #homeList .empty{color:var(--muted);font-size:12px}
+  #homeList .h{display:flex;align-items:center;gap:8px;padding:9px 6px;border-top:1px solid var(--line);
+    cursor:pointer;border-radius:8px;-webkit-tap-highlight-color:rgba(127,160,200,.18)}
+  #homeList .h:first-of-type{border-top:0}
+  #homeList .h:hover{background:rgba(127,160,200,.12)}
+  #homeList .h:hover .nm{color:var(--home)}
+  #homeList .dot{width:9px;height:9px;border-radius:50%;background:var(--home);flex:0 0 auto}
+  #homeList .nm{flex:1 1 auto;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:14px}
+  #homeList .x{cursor:pointer;color:var(--muted);border:0;background:none;font-size:17px;line-height:1;padding:4px 4px;flex:0 0 auto}
+  #homeList .x:hover{color:var(--storm)}
+  #homeList .warn{cursor:pointer;color:var(--muted);border:0;background:none;font-size:15px;line-height:1;padding:4px 4px;flex:0 0 auto}
+  #homeList .warn:hover{color:var(--accent)}
   .card-live{display:flex;gap:8px;margin-top:16px}
   .wbtn{flex:1;text-align:center;font-size:12.5px;padding:7px 8px}
   .wxout{font-size:13px;line-height:1.55;color:var(--ink)}
@@ -988,16 +988,22 @@ function renderPanel(){
   if(!homes.length){ list.innerHTML='<div class="empty">'+escapeHtml(T("none_yet"))+'</div>'; return; }
   list.innerHTML="";
   for(const h of homes){
-    const row=document.createElement("div"); row.className="h";
-    row.innerHTML=`<span class="dot"></span><span class="nm" title="${escapeHtml(T("goto"))}">${escapeHtml(placeName(h.name.split(", ")[0]))}</span>`+
-      `<span class="co">${escapeHtml(coordLine(h.lat,h.lon,null,1).replace(/°/g,""))}</span>`+
+    const row=document.createElement("div"); row.className="h"; row.dataset.id=h.id;
+    row.title=T("goto");
+    row.innerHTML=`<span class="dot"></span><span class="nm">${escapeHtml(placeName(h.name.split(", ")[0]))}</span>`+
       `<button class="warn" title="${escapeHtml(T("check_warn"))}">⚠</button><button class="x" title="${escapeHtml(T("remove"))}">×</button>`;
-    row.querySelector(".nm").onclick=()=>gotoHome(h);
-    row.querySelector(".warn").onclick=()=>{ gotoHome(h); renderLocationCard(h.name,h.lat,h.lon); const b=document.getElementById("wx-live-btn"); if(b) b.click(); };
-    row.querySelector(".x").onclick=()=>removeHome(h.id);
     list.appendChild(row);
   }
 }
+// One delegated handler: the whole row navigates; the ⚠/× buttons act on their own. Delegation +
+// a row-level target is more reliable on iOS touch than an onclick on an inner span.
+document.getElementById("homeList").addEventListener("click",e=>{
+  const row=e.target.closest(".h"); if(!row) return;
+  const h=homes.find(x=>String(x.id)===row.dataset.id); if(!h) return;
+  if(e.target.closest(".x")){ removeHome(h.id); return; }
+  if(e.target.closest(".warn")){ gotoHome(h); renderLocationCard(h.name,h.lat,h.lon); const b=document.getElementById("wx-live-btn"); if(b) b.click(); return; }
+  gotoHome(h);
+});
 function escapeHtml(s){return s.replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));}
 
 // ---------- offline place search over the baked gazetteer ----------
@@ -1417,6 +1423,8 @@ document.getElementById("langpick").addEventListener("click",e=>{ const b=e.targ
 // the rest; clearing it restores the accordion (only the current language's region open).
 (function(){ const f=document.getElementById("langpick-filter"); if(!f) return;
   f.addEventListener("input",()=>{ const q=f.value.trim().toLowerCase();
+    const solo=document.querySelector("#langpick-list .lp-solo");
+    if(solo){ const hit=!q||"en".includes(q)||"english".includes(q)||(solo.textContent||"").toLowerCase().includes(q); solo.style.display=hit?"":"none"; }
     document.querySelectorAll("#langpick-list .lp-greg").forEach(g=>{
       let any=false;
       g.querySelectorAll(".lp-lang").forEach(b=>{
@@ -2411,15 +2419,19 @@ function applyLang(code, rerender){
 // and the language button menu (#langMenu). Regions in LANG_REGION_ORDER; endonyms from LANG_META; a small
 // BETA tag on every Claude-translated (unvouched) edition; the current language marked.
 function renderLangGroups(container){
-  const byReg={}; for(const c of UI_LANGS){ const r=(LANG_META[c]&&LANG_META[c].region)||"Other"; (byReg[r]=byReg[r]||[]).push(c); }
-  const regions=[...LANG_REGION_ORDER.filter(r=>byReg[r]), ...Object.keys(byReg).filter(r=>!LANG_REGION_ORDER.includes(r))];
+  // English stands alone at the very top; every other edition is grouped by region. The "Global" region
+  // (whose only member was English) is dropped entirely.
+  const byReg={}; for(const c of UI_LANGS){ if(c==="en") continue;
+    const r=(LANG_META[c]&&LANG_META[c].region)||"Other"; if(r==="Global") continue; (byReg[r]=byReg[r]||[]).push(c); }
+  const regions=[...LANG_REGION_ORDER.filter(r=>r!=="Global"&&byReg[r]), ...Object.keys(byReg).filter(r=>!LANG_REGION_ORDER.includes(r))];
   const esc=s=>String(s).replace(/[&<>"]/g,m=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[m]));
   const curReg=(LANG_META[uiLang]&&LANG_META[uiLang].region)||"";
-  // Each region is a COLLAPSIBLE row (accordion) so no one region — Europe has 39 — floods the panel.
-  // The region holding the current language opens; the rest start collapsed. (Search expands matches.)
-  let h="";
+  // Each region is a COLLAPSIBLE row and the accordion is EXCLUSIVE — opening one closes the rest — so no
+  // single region (Europe has 39) floods the panel. The region holding the current language opens; if the
+  // current language is English (standalone), all regions start closed. (Search expands matches instead.)
+  let h='<button class="lp-lang lp-solo'+(uiLang==="en"?' on':'')+'" data-lang="en"><span class="lp-nm">'+esc(langEndonym("en"))+'</span></button>';
   for(const r of regions){
-    const codes=byReg[r].sort((a,b)=>a==="en"?-1:b==="en"?1:langEndonym(a).localeCompare(langEndonym(b)));
+    const codes=byReg[r].sort((a,b)=>langEndonym(a).localeCompare(langEndonym(b)));
     const open=(r===curReg)?" open":"";
     h+='<details class="lp-greg"'+open+' data-region="'+esc(r)+'"><summary class="lp-reg">'
       +'<span class="lp-rn">'+esc(T("region_"+r.toLowerCase().replace(/[^a-z]+/g,"_"),r))+'</span>'
@@ -2432,6 +2444,15 @@ function renderLangGroups(container){
     h+='</details>';
   }
   container.innerHTML=h;
+  // Exclusive accordion: when a summary is about to OPEN its region, close the others. Wired once per
+  // container (innerHTML is replaced each render, but this listener lives on the container). Search sets
+  // `open` directly on the <details>, not via a summary click, so it is unaffected.
+  if(!container._accWired){ container._accWired=true;
+    container.addEventListener("click",e=>{ const sum=e.target.closest("summary.lp-reg"); if(!sum) return;
+      const d=sum.parentElement; if(d.open) return;   // currently closed → about to open → close the siblings
+      container.querySelectorAll("details.lp-greg").forEach(o=>{ if(o!==d) o.open=false; });
+    });
+  }
 }
 // Pick a language: fetch its pack if it is not on the device yet (a toast says so), then apply.
 function selectLang(code, then){
