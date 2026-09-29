@@ -1379,7 +1379,7 @@ document.getElementById("scrim").addEventListener("click",()=>openSettings(false
   document.addEventListener("keydown",e=>{ if(e.key==="Escape") ov.hidden=true; });
 })();
 // ---------- disclaimer: accepted once per build (BUILD_ID changes with every shipped update) ----------
-const BUILD_ID="2026-09-29-ac33d6e3";
+const BUILD_ID="2026-09-29-1417a27e";
 const DISC_KEY="1w.disclaimer.accepted";
 function showDisclaimer(force){
   const ov=document.getElementById("disclaimer"); if(!ov) return;
@@ -2704,13 +2704,34 @@ document.addEventListener("visibilitychange", ()=>{ if(document.hidden) savePref
       var pt = t(items[i], "georss:point").split(/\s+/);
       var lat = parseFloat(pt[0]), lng = parseFloat(pt[1]);
       var placed = isFinite(lat) && isFinite(lng);
+      var epi = t(items[i], "gdacs:episodeid");
       out.push({ title: t(items[i], "title"), type: t(items[i], "gdacs:eventtype"),
                  level: t(items[i], "gdacs:alertlevel"),
                  date: t(items[i], "pubDate"),
                  desc: t(items[i], "description").slice(0, 300),
+                 eventid: t(items[i], "gdacs:eventid"),
+                 episode: epi ? parseInt(epi, 10) : null,
                  lat: placed ? lat : null, lng: placed ? lng : null });
     }
-    return out;                                                        // [] is a valid quiet planet
+    // DEDUP: GDACS repeats one event across episodes/updates (and can list an event twice). Keep a
+    // single entry per event — the latest episode, else the later pubDate — so one typhoon is one item,
+    // not five. Keyed on eventid+type when present, on the title otherwise. Feed order is preserved.
+    var keep = {};
+    for (var k = 0; k < out.length; k++) {
+      var it = out[k], key = it.eventid ? (it.type + ":" + it.eventid) : ("t:" + it.title);
+      var prev = keep[key];
+      if (!prev) { keep[key] = it; continue; }
+      var newer = (it.episode != null && prev.episode != null)
+        ? (it.episode > prev.episode)
+        : (Date.parse(it.date) > Date.parse(prev.date));      // NaN compares false → prev stays
+      if (newer) keep[key] = it;
+    }
+    var deduped = [];
+    for (var m = 0; m < out.length; m++) {
+      var kk = out[m].eventid ? (out[m].type + ":" + out[m].eventid) : ("t:" + out[m].title);
+      if (keep[kk] === out[m]) deduped.push(out[m]);          // the winner keeps its first-seen slot
+    }
+    return deduped;                                                   // [] is a valid quiet planet
   }
 
   /* Machine translation — AUTHOR'S RULING (12 Aug 2026): automatic when the selected language
