@@ -1143,7 +1143,7 @@ function coordLine(lat,lon,alt,dec){ dec=dec==null?2:dec;
   return t; }
 function renderCard(s){
   const nv=nativeName(s[3]);
-  document.getElementById("card-title").textContent=nv||s[3]||"—";
+  setCardTitle(nv||s[3]||"—");
   const nEl=parseNormals(s[5]).el;
   document.getElementById("card-place").textContent=
     (nv?s[3]+"  ·  ":"")+(s[4]?countryName(s[4])+"  ·  ":"")+coordLine(s[1],s[0],nEl?String(nEl[0]).replace(/,/g,""):null);
@@ -1171,7 +1171,7 @@ function setActive(lat,lon,label){
 }
 function renderLocationCard(label,lat,lon,alt){
   const base=(label||"").split(", ")[0], nv=nativeName(base);
-  document.getElementById("card-title").textContent=nv ? nv : (label||"Location");
+  setCardTitle(nv ? nv : (label||"Location"));
   if(alt==null){ const h=homes.find(x=>Math.abs(x.lat-lat)<1e-4&&Math.abs(x.lon-lon)<1e-4); if(h&&h.alt!=null) alt=h.alt; }
   document.getElementById("card-place").textContent=coordLine(lat,lon,alt);
   document.getElementById("card-stats").innerHTML="";
@@ -1200,6 +1200,13 @@ window.WX_COUNTRY_NAME = function(){ const b=wxNearestStation(); if(!b) return n
 // ---------- Global Weather News tour (GDACS via live.js), carried over from 1History ----------
 let newsItems=[], newsClock="", newsSel=-1;
 const NEWS_COL={Red:"#ff4d4d",Orange:"#ffa53b",Green:"#7bd88f"};
+// One home for the card heading: colour is the event's alert colour for a news event, cleared otherwise.
+function setCardTitle(text, color){ const el=document.getElementById("card-title"); if(!el) return;
+  el.textContent=text; el.style.color=color||""; }
+// GDACS titles read "Red alert Tropical Cyclone …" — the colour now lives in the heading's colour, so
+// drop the "<Colour> alert" prefix and keep the event itself, first letter capitalised.
+function newsHeadline(it){ let s=(it.title||"").replace(/^\s*(green|orange|red)\s+alert\s+/i,"").trim();
+  if(!s) s=it.title||T("weather_event"); return s.charAt(0).toUpperCase()+s.slice(1); }
 window.WXNEWS_ACTIVE=false;
 window.WXNEWS_SAY=function(msg){ const t=document.getElementById("wx-news-out"); if(!t)return; t.textContent=msg; t.hidden=false; };
 window.WXNEWS_ENTER=function(items,clock){
@@ -1237,7 +1244,7 @@ function showNews(i){
   const it=newsItems[i]; if(!it) return; newsSel=i; newsPos();
   centerOn(it.lng,it.lat);
   const col=NEWS_COL[it.level]||"#9fb0c9";
-  document.getElementById("card-title").textContent=it.title||T("weather_event");
+  setCardTitle(newsHeadline(it), col);   // headline in its alert colour; the "<Colour> alert" prefix is dropped
   document.getElementById("card-place").innerHTML=escapeHtml(it.type||T("event"))+' <span class="news-lvl" style="background:'+col+'">'+escapeHtml(it.level||"—")+'</span>';
   document.getElementById("card-stats").innerHTML="";
   document.getElementById("card-text").textContent=it.desc||"";
@@ -1332,7 +1339,7 @@ document.getElementById("ckHD").addEventListener("change",e=>{ hdMode=e.target.c
 function refreshUnits(){
   if(typeof updateLegend==="function") updateLegend();
   if(selected && document.getElementById("card-stats")){ document.getElementById("card-stats").innerHTML=cardStatsHtml(selected);
-    const nv=nativeName(selected[3]); document.getElementById("card-title").textContent=nv||selected[3]||"—"; }
+    const nv=nativeName(selected[3]); setCardTitle(nv||selected[3]||"—"); }
   for(const id of ["daily-ranges","hourly-ranges","recent-ranges","hist-years"]){ const b=document.querySelector("#"+id+" button.on"); if(b) b.click(); }
   const live=document.getElementById("wx-live-out"); if(live && live.textContent.trim()){ const b=document.getElementById("wx-live-btn"); if(b) b.click(); }
   if(typeof fetchHomeConditions==="function") fetchHomeConditions();
@@ -1472,7 +1479,7 @@ function autoLive(){
 
 // ---------- default home station: what the app opens on ----------
 function openHome(){
-  if(!homes.length){ switchTab("live"); document.getElementById("wx-live-out").innerHTML="<em>"+escapeHtml(T("pin_home_hint"))+"</em>"; cardEmpty.hidden=true; cardBody.hidden=false; document.getElementById("card-title").textContent=T("no_home"); document.getElementById("card-place").textContent=""; return; }
+  if(!homes.length){ switchTab("live"); document.getElementById("wx-live-out").innerHTML="<em>"+escapeHtml(T("pin_home_hint"))+"</em>"; cardEmpty.hidden=true; cardBody.hidden=false; setCardTitle(T("no_home")); document.getElementById("card-place").textContent=""; return; }
   const h=homes[0];
   const st=nearestStation(h.lat,h.lon);
   if(st) selectStation(st); else renderLocationCard(h.name,h.lat,h.lon);
