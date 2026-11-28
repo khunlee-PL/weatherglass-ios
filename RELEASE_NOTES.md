@@ -3,6 +3,17 @@
 Paste the "What to test" block into TestFlight (Test Information → What to Test) and, at App Store
 submission, into "What's New in This Version".
 
+## 1.0.1
+
+Weatherglass includes 105 beta translations alongside English. Every language works offline.
+Browse languages by continent or search for a language by its English or local name.
+
+### What to test
+
+- In airplane mode, open the app for the first time. Search for `Thai` or `ไทย`, select the language, and check that the disclaimer appears in Thai.
+- Open the language menu from the globe and search for `Arabic` or `العربية`. Check the right-to-left layout and confirm that your selection persists after relaunching.
+- Search for `Chinese` to find both Simplified and Traditional Chinese. Clear the query to return to the continent groups.
+
 ## 1.0.0 (build 10) — 2026-09-28 — the App Store submission build
 
 iPhone ONLY (`TARGETED_DEVICE_FAMILY=1`, `UIDeviceFamily=[1]`): 1.0 ships without iPad so no iPad

@@ -3,30 +3,22 @@
 The App Store binary for **Weatherglass**. Modeled on the `1history-ios` pipeline that already
 builds green on this Apple Developer account, but much simpler: Weatherglass is **one
 self-contained HTML file** (the whole climate atlas is baked inline) and **no in-app purchases**.
-The base app is **English only**; every other language (Thai, Filipino …) is an **On-Demand
-Resource** — a small JSON pack (`odr/lang/lang-<code>.json`, 12–75 KB) the App Store hosts and the
-device downloads when the reader picks that language, sha-verified against `www/lang-manifest.json`
-by the native `WeatherglassLang` plugin. The web build (`build/weatherglass.html`) keeps everything
-inline; `tools/ship_ios.py` produces the lean build for the store.
+The app bundles **English and 105 beta translations** for offline use from first launch.
+The picker groups translations by continent and searches their English and local names.
 
 ## How content flows
 
 ```
 corpus repo (C:\1Weather):
-    tools/build_weatherglass.py  ->  build/weatherglass.html   (the shipped single-file app)
-    tools/ship_ios.py            ->  LEAN rebuild (English inline) as www/index.html + PWA shell + icons,
-                                     language packs -> odr/lang/, digests -> www/lang-manifest.json
+    tools/ship_ios.py            ->  rebuilds the full HTML app and stages www/ with its ship manifest
 
 this repo:
     git tag v1.0.0               ->  Codemagic builds the IPA, configures Info.plist,
                                      signs, and ships to TestFlight
 ```
 
-The app boots offline and reaches out only for the live weather/warnings the reader taps for
-(Constitution Art. I). Native concerns: **geolocation**, **orientation** (phones portrait, iPad
-landscape), the **privacy manifest**, **Preferences** (durable homes/settings), and the **language
-ODR plugin** (`native/WeatherglassLang.swift`, registered by `native/MyViewController.swift`,
-wired by `scripts/add_odr.rb`).
+The app boots offline. Native concerns include geolocation, portrait orientation on iPhone,
+the privacy manifest, and Preferences for durable homes and settings.
 
 ## One-time setup (browser only)
 
@@ -46,7 +38,6 @@ wired by `scripts/add_odr.rb`).
 
 ```bash
 # in the corpus repo (C:\1Weather), after the guards are green:
-python3 tools/build_weatherglass.py
 python3 tools/ship_ios.py            # fills weatherglass-ios/www/
 
 # in THIS repo:
@@ -91,8 +82,6 @@ jsdom ones crawl there): `node tools/check_boot_offline.js`, `node tools/check_l
 
 ## Deliberately NOT here
 
-- **No On-Demand Resources** — the atlas is inline in the single HTML; nothing is staged or fetched
-  on consent.
 - **No StoreKit/IAP** — Weatherglass is free, no products on either store.
 - **No analytics, no accounts, no server of ours.** The only network traffic the app makes is the
   user-initiated weather/warning request to the whitelisted, verified sources.

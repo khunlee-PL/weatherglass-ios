@@ -1,11 +1,8 @@
 # Weatherglass — iOS build & TestFlight pipeline for Codemagic.
 #
 # Modeled on the 1history-ios pipeline that already builds green on this account, but far simpler:
-# Weatherglass is one self-contained HTML file (the atlas is baked inline). The base app is
-# ENGLISH ONLY; every other language (Thai, Filipino …) is an On-Demand Resource — a small JSON
-# pack the App Store hosts and the device downloads when the reader picks it (scripts/add_odr.rb,
-# native/WeatherglassLang.swift). No StoreKit/IAP (free app). CFBundleLocalizations is derived from
-# www/lang-manifest.json so the store's "Languages" row matches the packs that actually ride.
+# Weatherglass bundles the atlas and every language in one self-contained HTML file.
+# CFBundleLocalizations is derived from the languages verified in that file by the packaging guard.
 #
 # One-time setup (browser only — see README.md):
 #   1. Codemagic > Teams > Integrations > App Store Connect: the existing "Paisarn" key works for
@@ -47,7 +44,7 @@ workflows:
         # BUMP THIS FOR EVERY RELEASE. A released version's train CLOSES: once approved, App Store
         # Connect refuses every further build under it (90062 / 90186). Record closed trains here.
         #   1.0.0  → OPEN — first submission
-        MARKETING_VERSION: "1.0.0"
+        MARKETING_VERSION: "1.0.1"
       node: 20
       xcode: latest
       cocoapods: default
@@ -71,21 +68,7 @@ workflows:
           # empty app; a half-uploaded set (files reach GitHub's web UI one at a time) would ship
           # a mixed one. Both fail here in seconds rather than in review.
           test -s www/index.html || { echo "www/index.html missing — run tools/ship_ios.py in the corpus repo and commit"; exit 1; }
-          grep -q 'LANG_PACKS_ODR = true' www/index.html || { echo "www/index.html is not the LEAN build — languages would ship inline; re-run tools/ship_ios.py"; exit 1; }
-          test -s www/lang-manifest.json || { echo "www/lang-manifest.json missing — ship_ios.py writes it"; exit 1; }
-          # every pack the manifest names must be here and match its digest (the native loader trusts nothing else)
-          python3 - <<'LANGS'
-          import hashlib, json, os, sys
-          man = json.load(open("www/lang-manifest.json"))["langs"]
-          bad = []
-          for code, meta in man.items():
-              p = f"odr/lang/lang-{code}.json"
-              if not os.path.isfile(p): bad.append(f"{p}: MISSING"); continue
-              got = hashlib.sha256(open(p, "rb").read()).hexdigest()
-              if got != meta["sha256"]: bad.append(f"{p}: sha {got[:16]} != manifest {meta['sha256'][:16]}")
-          if bad: print("LANGUAGE PACKS INCOHERENT:"); [print("  " + b) for b in bad]; sys.exit(1)
-          print(f"language packs coherent: {len(man)} ({', '.join(sorted(man))})")
-          LANGS
+          grep -q 'LANG_PACKS_ODR = false' www/index.html || { echo "www/index.html must bundle every language; re-run tools/ship_ios.py"; exit 1; }
           grep -q 'rel="manifest"' www/index.html || { echo "PWA manifest link not injected — re-run tools/ship_ios.py"; exit 1; }
           test -s www/manifest.webmanifest || { echo "www/manifest.webmanifest missing — ship_ios.py copies it"; exit 1; }
           test -s www/sw.js || { echo "www/sw.js missing — ship_ios.py copies it"; exit 1; }
@@ -94,7 +77,17 @@ workflows:
           test -s www/ship-manifest.json || { echo "www/ship-manifest.json missing — re-run tools/ship_ios.py"; exit 1; }
           python3 - <<'MANIFEST'
           import hashlib, json, os, sys
-          man = json.load(open("www/ship-manifest.json"))["files"]
+          manifest = json.load(open("www/ship-manifest.json", encoding="utf-8"))
+          man = manifest["files"]
+          html = open("www/index.html", encoding="utf-8").read()
+          decode = json.JSONDecoder().raw_decode
+          catalog = decode(html.split("\nconst UI_I18N = ", 1)[1])[0]
+          roster = decode(html.split("\nconst LANG_META = ", 1)[1])[0]
+          if manifest["languages"] != ["en", *sorted(catalog.keys() - {"en"})] or catalog.keys() != roster.keys():
+              sys.exit("Language manifest, inline catalog, and picker roster disagree")
+          if "en" not in catalog or any(strings.get("_stub") or catalog["en"].keys() - strings.keys() for strings in catalog.values()):
+              sys.exit("The inline language catalog is incomplete")
+          print(f"Verified {len(catalog)} offline languages")
           bad = []
           for rel, want in man.items():
               p = os.path.join("www", rel)
@@ -124,19 +117,11 @@ workflows:
         script: |
           npx capacitor-assets generate --ios || true
 
-      - name: Add the native language plugin, the language packs (ODR) and the privacy manifest
+      - name: Bundle the privacy manifest
         script: |
-          cp native/WeatherglassLang.swift ios/App/App/
-          cp native/MyViewController.swift ios/App/App/
           cp native/PrivacyInfo.xcprivacy ios/App/App/
-          # Point the storyboard at the registering view controller — Capacitor does not auto-discover
-          # in-app plugin classes; without this the language downloads would silently do nothing.
-          SB="ios/App/App/Base.lproj/Main.storyboard"
-          sed -i '' 's/customClass="CAPBridgeViewController" customModule="Capacitor"/customClass="MyViewController" customModule="App"/' "$SB"
-          sed -i '' 's/customClass="CAPBridgeViewController"/customClass="MyViewController" customModule="App" customModuleProvider="target"/' "$SB"
-          grep -q 'customClass="MyViewController"' "$SB" || { echo "storyboard rewrite FAILED — plugin would ship unregistered"; exit 1; }
           gem list xcodeproj -i || gem install xcodeproj --no-document
-          ruby scripts/add_odr.rb
+          ruby scripts/add_privacy_manifest.rb
 
       - name: Configure Info.plist (compliance, location, orientation — no camera, no mic, no tracking)
         script: |
@@ -164,19 +149,18 @@ workflows:
           /usr/libexec/PlistBuddy -c "Delete :UIDeviceFamily" "$PLIST" 2>/dev/null || true
           /usr/libexec/PlistBuddy -c "Add :UIDeviceFamily array" "$PLIST"
           /usr/libexec/PlistBuddy -c "Add :UIDeviceFamily: integer 1" "$PLIST"
-          # THE LANGUAGES THE STORE SHOWS — derived from www/lang-manifest.json, never typed (the base
+          # Advertise the verified offline languages from www/ship-manifest.json (the base
           # binary has no .lproj folders, so without this key the store would say "English" forever).
           python3 - <<'LANGS'
           import json, subprocess
           PLIST = "ios/App/App/Info.plist"
-          codes = sorted(json.load(open("www/lang-manifest.json"))["langs"])
-          langs = ["en"] + codes
+          langs = json.load(open("www/ship-manifest.json", encoding="utf-8"))["languages"]
           def pb(cmd): subprocess.run(["/usr/libexec/PlistBuddy", "-c", cmd, PLIST], capture_output=True, text=True)
           pb("Delete :CFBundleLocalizations"); pb("Add :CFBundleLocalizations array")
           for code in langs: pb(f"Add :CFBundleLocalizations: string {code}")
           out = subprocess.run(["/usr/libexec/PlistBuddy", "-c", "Print :CFBundleLocalizations", PLIST], capture_output=True, text=True).stdout
           got = [l.strip() for l in out.splitlines() if l.strip() and l.strip() not in ("Array {", "}")]
-          if len(got) != len(langs): raise SystemExit(f"CFBundleLocalizations did not take: wrote {len(langs)}, plist holds {len(got)}")
+          if got != langs: raise SystemExit("CFBundleLocalizations did not match the verified inline languages")
           print("CFBundleLocalizations: " + ", ".join(got))
           LANGS
           echo "Info.plist configured: encryption-exempt, location string, portrait, iPhone only (device family 1), localizations"
