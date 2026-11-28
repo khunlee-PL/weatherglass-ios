@@ -126,11 +126,11 @@ workflows:
         script: |
           npx capacitor-assets generate --ios || true
 
-      - &bundle_privacy
-        name: Bundle the privacy manifest
+      - &bundle_native_files
+        name: Bundle the privacy manifest and UIKit scene delegate
         script: |
-          cp native/PrivacyInfo.xcprivacy ios/App/App/
-          ruby scripts/add_privacy_manifest.rb
+          cp native/PrivacyInfo.xcprivacy native/SceneDelegate.swift ios/App/App/
+          ruby scripts/add_native_files.rb
 
       - &configure_plist
         name: Configure Info.plist (compliance, location, orientation - no camera, no mic, no tracking)
@@ -161,9 +161,26 @@ workflows:
           /usr/libexec/PlistBuddy -c "Add :UIDeviceFamily: integer 1" "$PLIST"
           # Advertise the verified offline languages from www/ship-manifest.json (the base
           # binary has no .lproj folders, so without this key the store would say "English" forever).
-          python3 - <<'LANGS'
-          import json, subprocess
+          python3 - <<'PLIST_CONFIG'
+          import json, plistlib, subprocess
           PLIST = "ios/App/App/Info.plist"
+          # The iOS 27 SDK requires a scene lifecycle. Move the existing main
+          # storyboard into the single window scene and retain the launch storyboard.
+          with open(PLIST, "rb") as f:
+              info = plistlib.load(f)
+          storyboard = info.pop("UIMainStoryboardFile", None) or "Main"
+          info["UIApplicationSceneManifest"] = {
+              "UIApplicationSupportsMultipleScenes": False,
+              "UISceneConfigurations": {
+                  "UIWindowSceneSessionRoleApplication": [{
+                      "UISceneConfigurationName": "Weatherglass",
+                      "UISceneDelegateClassName": "$(PRODUCT_MODULE_NAME).SceneDelegate",
+                      "UISceneStoryboardFile": storyboard,
+                  }],
+              },
+          }
+          with open(PLIST, "wb") as f:
+              plistlib.dump(info, f, sort_keys=False)
           langs = json.load(open("www/ship-manifest.json", encoding="utf-8"))["languages"]
           def pb(cmd): subprocess.run(["/usr/libexec/PlistBuddy", "-c", cmd, PLIST], capture_output=True, text=True)
           pb("Delete :CFBundleLocalizations"); pb("Add :CFBundleLocalizations array")
@@ -172,8 +189,8 @@ workflows:
           got = [l.strip() for l in out.splitlines() if l.strip() and l.strip() not in ("Array {", "}")]
           if got != langs: raise SystemExit("CFBundleLocalizations did not match the verified inline languages")
           print("CFBundleLocalizations: " + ", ".join(got))
-          LANGS
-          echo "Info.plist configured: encryption-exempt, location string, portrait, iPhone only (device family 1), localizations"
+          PLIST_CONFIG
+          echo "Info.plist configured: UIKit scene, encryption-exempt, location, portrait, iPhone only, localizations"
 
       - &install_pods
         name: Install CocoaPods
@@ -252,7 +269,7 @@ workflows:
       - *install_dependencies
       - *prepare_ios
       - *generate_assets
-      - *bundle_privacy
+      - *bundle_native_files
       - *configure_plist
       - *install_pods
       - *ios_simulator_launch
