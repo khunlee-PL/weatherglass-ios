@@ -1192,7 +1192,7 @@ function renderLocationCard(label,lat,lon,alt){
 
 // ---------- live.js hooks (English passthrough; the real fetch layer is inlined below) ----------
 window.WXSTR = function(k,fallback){ const d=UI_I18N[uiLang]; return (d && d[k]!=null) ? d[k] : fallback; };
-window.WX_EDITION = { warnings_feed: "TMD/WMO CAP (Thailand)" };
+window.WX_EDITION = { warnings_feed: true };
 // Selected point → nearest baked station (any distance). Its country field is a full English name
 // ("Thailand"); PROVENANCE keys the national feeds by ISO2 ("TH"), so we map name → ISO2 for the match
 // and expose the readable name separately for the "no feed for {country}" note.
@@ -1200,7 +1200,7 @@ function wxNearestStation(){ if(!cardLoc) return null; let best=null,bd=Infinity
   for(const s of GEO.stations){ const d=(s[1]-cardLoc.lat)*(s[1]-cardLoc.lat)+(s[0]-cardLoc.lon)*(s[0]-cardLoc.lon); if(d<bd){bd=d;best=s;} }
   return best; }
 window.WX_COUNTRY_OF = function(){ const b=wxNearestStation(); if(!b) return null;
-  const nm=(b[4]||"").replace(/_/g," "); return NAME2ISO[nm]||null; };   // ISO2 for the PROVENANCE feed match (null → honest note)
+  const nm=(b[4]||"").replace(/_/g," "); return NAME2ISO[nm==="Hong Kong China" ? "Hong Kong" : nm]||null; };
 window.WX_COUNTRY_NAME = function(){ const b=wxNearestStation(); if(!b) return null;
   return (b[4]||"").replace(/_/g," ")||null; };                          // readable country name for the message
 
@@ -1393,7 +1393,7 @@ document.getElementById("scrim").addEventListener("click",()=>openSettings(false
   document.addEventListener("keydown",e=>{ if(e.key==="Escape") ov.hidden=true; });
 })();
 // ---------- disclaimer: accepted once per build (BUILD_ID changes with every shipped update) ----------
-const BUILD_ID="2026-11-28-285d83ac";
+const BUILD_ID="2026-11-28-fb4fa8ba";
 const DISC_KEY="1w.disclaimer.accepted";
 function showDisclaimer(force){
   const ov=document.getElementById("disclaimer"); if(!ov) return;
@@ -2547,7 +2547,7 @@ document.addEventListener("visibilitychange", ()=>{ if(document.hidden) savePref
 (function () {
   "use strict";
 
-  var SOURCES = [{"name": "NWS / api.weather.gov", "url": "https://api.weather.gov", "coverage": "United States and territories", "licence": "PD-USGov", "verified": true, "verified_note": "AUTHOR RULING 12 Aug 2026 (free-only prototype): open data, any purpose \u2014 terms in reviews/2026-08-12-live-terms-dossier.md. Put a real contact email in live.js's User-Agent before public release.", "docs": "https://www.weather.gov/documentation/services-web-api", "note": "US-Government public domain. Requires a User-Agent header identifying the app."}, {"name": "Open-Meteo forecast API", "url": "https://api.open-meteo.com", "coverage": "global", "licence": "CC-BY-4.0 (Open-Meteo non-commercial tier)", "verified": true, "verified_note": "AUTHOR RULING 12 Aug 2026: valid FOR THE FREE-ONLY PROTOTYPE ONLY (non-commercial per Open-Meteo's definition; terms + pricing checked 12 Aug, see dossier \u00a72/\u00a72a). MUST BE REVISITED before any premium/paid version ships \u2014 freemium counts as commercial in both versions and needs API Standard ~$29/mo. Attribution rendered with every reading.", "docs": "https://open-meteo.com/en/terms", "note": "Free tier: \u226410,000 calls/day, non-commercial, CC-BY 4.0 attribution required. Also serves `pressure_msl` for the on-device ISOBAR layer (Art. I raster-layer amendment): the same keyless grid as animated wind is contoured client-side by marching squares \u2014 no tiles, no third party. User-initiated, cached for the session, fail-closed when unreachable; attribution 'Pressure \u00a9 Open-Meteo \u00b7 CC-BY 4.0' rendered on the map whenever isobars are active."}, {"name": "MET Norway Locationforecast 2.0", "url": "https://api.met.no", "coverage": "global", "licence": "CC-BY-4.0 (MET Norway / NLOD)", "verified": false, "docs": "https://api.met.no/doc/TermsOfService", "note": "Terms checked 12 Aug 2026 (dossier \u00a73): free INCLUDING commercial use, CC-BY attribution; MANDATORY identifying User-Agent with contact info \u2014 generic or fake strings get 403. Implemented in live.js, FAIL-CLOSED until the author reads the ToS and flips this."}, {"name": "TMD/WMO CAP (Thailand)", "url": "https://www.tmd.go.th/en/api/xml/CAP", "url_th": "https://www.tmd.go.th/api/xml/CAP", "country": "TH", "coverage": "Thailand (national warnings, TH edition)", "licence": "Public domain", "verified": true, "verified_note": "AUTHOR RULING 26 Sep 2026: this is Thailand's OFFICIAL warnings feed \u2014 Thai Meteorological Department (TMD), the registered alerting authority in the WMO Register of Alerting Authorities (OID 2.49.0.0.764.0, ISO TH), which lists exactly these CAP feed URLs (en + th). The feed itself declares <copyright>public domain</copyright>. Relayed verbatim per the CAP law; English feed used for the English UI, Thai feed (url_th) for the Thai edition. Flipped on the strength of that public-domain declaration \u2014 revert if a later reading disagrees.", "docs": "https://alertingauthority.wmo.int/authorities.php?recId=164 \u00b7 https://www.tmd.go.th/en/CAP", "note": "The country-edition warnings relay (author's mission, 12 Aug 2026; feed found + verified 26 Sep 2026). The feed is an RSS INDEX of CAP alerts (each <item> an alert, full CAP XML behind its <link>); parseCAP's RSS branch relays each item's headline + time verbatim. CORS-LESS like GDACS: it fetches via CapacitorHttp on the phones (native) and FAILS CLOSED in a browser (file:// or hosted PWA), where the app shows an honest 'works in the installed app only' note."}, {"name": "PAGASA CAP (Philippines)", "url": "https://publicalert.pagasa.dost.gov.ph/feeds/", "country": "PH", "coverage": "Philippines (national warnings: tropical cyclone alerts, general flood advisories)", "licence": "CC-BY-4.0", "verified": true, "verified_note": "AUTHOR RULING 29 Sep 2026: this is the Philippines' OFFICIAL warnings feed \u2014 PAGASA (DOST), the registered alerting authority in the WMO Register of Alerting Authorities (OID 2.49.0.0.608.0, ISO PH, recId 127), which lists exactly this CAP feed URL. The feed is an Atom index (each <entry> = one alert; full CAP XML behind its application/cap+xml <link>) and declares in its own <rights>: 'Copyright, Philippine Atmospheric Geophysical and Astronomical Services Administration. Licensed under CC BY 4.0.' \u2014 attribution rendered with every relayed alert (live.js prints the source name under the list). Relayed verbatim per the CAP law. Flipped on the strength of that CC-BY 4.0 declaration; revert if a later reading disagrees. parseCAP's Atom branch handles the shape.", "docs": "https://alertingauthority.wmo.int/authorities.php?recId=127 \u00b7 https://publicalert.pagasa.dost.gov.ph/feeds/", "note": "CORS-less like TMD: fetched via CapacitorHttp in the installed app; fails closed in a browser."}, {"name": "GDACS", "url": "https://www.gdacs.org/xml/rss.xml", "coverage": "global (near-real-time disaster events: tropical cyclones, floods, droughts, wildfires)", "licence": "CC-BY-4.0", "verified": true, "docs": "https://www.gdacs.org/", "note": "The Global Weather News TOUR (author, 12 Aug 2026; second ruling same day: the WHOLE feed relays \u2014 earthquakes and volcanoes included, and coordinate-less events ride in the panel beside the globe rather than being pinned to a place they never reported). Fetch is reader-initiated; each event relayed with its GDACS alert level and time. FAIL-CLOSED until the author's terms pass.", "attribution_in_app": "Data: GDACS \u2014 European Commission (JRC) / UN OCHA, CC-BY 4.0", "verified_note": "AUTHOR RULING 26 Sep 2026: GDACS content is CC-BY 4.0 (EC/UN); attribution rendered in the news card. NOTE: the RSS feed lacks CORS, so it fetches via CapacitorHttp on native; a plain browser fails closed to baked."}, {"name": "Machine translation (LibreTranslate-compatible)", "url": "https://libretranslate.example.invalid", "coverage": "runtime MT of live/news text when the app language is not English (author's ruling, 12 Aug 2026)", "licence": "depends on the instance \u2014 SELF-HOSTING RECOMMENDED (LibreTranslate server is AGPLv3; public instances have their own terms/keys)", "verified": false, "docs": "https://libretranslate.com / https://github.com/LibreTranslate/LibreTranslate", "note": "Under 1History's MT law: a machine translation ADMITS IT IS ONE \u2014 every translated string wears the MT badge, and a WARNING is never replaced by its translation, only accompanied (original always first). Degradable: unverified or unreachable means the English stands. The URL is a placeholder until the author picks and terms-reads an instance (or self-hosts, which fits the mission). FAIL-CLOSED."}, {"name": "Open-Meteo Archive (ERA5)", "url": "https://archive-api.open-meteo.com", "coverage": "global (reanalysis history)", "licence": "CC-BY-4.0 (Open-Meteo non-commercial tier)", "kind": "historical", "verified": true, "verified_note": "AUTHOR RULING 26 Sep 2026 (free-only): same provider/terms as the verified Open-Meteo forecast API; powers Recent + Historical tabs.", "docs": "https://open-meteo.com/en/docs/historical-weather-api"}, {"name": "OpenWeatherMap weather map tiles 1.0", "url": "https://tile.openweathermap.org/map/{layer}/{z}/{x}/{y}.png", "coverage": "global (raster overlay: temperature, precipitation, clouds, wind \u2014 reprojected onto the globe / Equal Earth)", "licence": "OpenWeatherMap (CC-BY-SA 4.0 data; free plan permits use with attribution)", "kind": "raster", "key_policy": "USER-SUPPLIED. No key ships in the binary. Each reader pastes their own free OWM key in Settings; it is stored on their device only (localStorage) and never leaves it except as the appid on tile requests to OpenWeatherMap. Each reader draws on their OWN OWM quota (free tier: 60 req/min, 1,000,000 req/month) \u2014 this is what makes the layer scale to any number of users, and keeps the app secret-free (\u00a71).", "verified": true, "verified_note": "AUTHOR RULING 26 Sep 2026: OWM free-tier weather-map tiles cleared for the free-only app, attribution rendered on the map. The app ships NO key (user-supplied, on-device only) so distribution carries no OWM credential and each reader accepts OWM's terms at their own key sign-up. REVISIT before any paid/premium version \u2014 a commercial tier needs a paid OWM plan.", "docs": "https://openweathermap.org/api/weathermaps \u00b7 https://openweathermap.org/price", "note": "The scalable replacement for our own per-coordinate Open-Meteo grid, which tripped Open-Meteo's minutely limit and could not scale (author, 26 Sep 2026). Loads under the raster-layer amendment (Art. I): a layer the reader switches on, never the base map; tiles load only for the current view while active; cached in memory for the session only, never retained or re-served; fail-closed \u2014 off, keyless, unreachable or offline, the baked map and our own grid/animated-wind overlay stand. Tiles are Web-Mercator (EPSG:3857) and are warp-drawn to match the globe/EE projection.", "attribution_in_app": "Weather \u00a9 OpenWeatherMap (rendered on the map whenever a raster layer is active)"}];      // baked from PROVENANCE.json by build_weather.py
+  var SOURCES = [{"name": "NWS / api.weather.gov", "url": "https://api.weather.gov", "coverage": "United States and territories", "licence": "PD-USGov", "verified": true, "verified_note": "AUTHOR RULING 12 Aug 2026 (free-only prototype): open data, any purpose \u2014 terms in reviews/2026-08-12-live-terms-dossier.md. Put a real contact email in live.js's User-Agent before public release.", "docs": "https://www.weather.gov/documentation/services-web-api", "note": "US-Government public domain. Requires a User-Agent header identifying the app."}, {"name": "Open-Meteo forecast API", "url": "https://api.open-meteo.com", "coverage": "global", "licence": "CC-BY-4.0 (Open-Meteo non-commercial tier)", "verified": true, "verified_note": "AUTHOR RULING 12 Aug 2026: valid FOR THE FREE-ONLY PROTOTYPE ONLY (non-commercial per Open-Meteo's definition; terms + pricing checked 12 Aug, see dossier \u00a72/\u00a72a). MUST BE REVISITED before any premium/paid version ships \u2014 freemium counts as commercial in both versions and needs API Standard ~$29/mo. Attribution rendered with every reading.", "docs": "https://open-meteo.com/en/terms", "note": "Free tier: \u226410,000 calls/day, non-commercial, CC-BY 4.0 attribution required. Also serves `pressure_msl` for the on-device ISOBAR layer (Art. I raster-layer amendment): the same keyless grid as animated wind is contoured client-side by marching squares \u2014 no tiles, no third party. User-initiated, cached for the session, fail-closed when unreachable; attribution 'Pressure \u00a9 Open-Meteo \u00b7 CC-BY 4.0' rendered on the map whenever isobars are active."}, {"name": "MET Norway Locationforecast 2.0", "url": "https://api.met.no", "coverage": "global", "licence": "CC-BY-4.0 (MET Norway / NLOD)", "verified": false, "docs": "https://api.met.no/doc/TermsOfService", "note": "Terms checked 12 Aug 2026 (dossier \u00a73): free INCLUDING commercial use, CC-BY attribution; MANDATORY identifying User-Agent with contact info \u2014 generic or fake strings get 403. Implemented in live.js, FAIL-CLOSED until the author reads the ToS and flips this."}, {"name": "TMD/WMO CAP (Thailand)", "url": "https://www.tmd.go.th/en/api/xml/CAP", "url_th": "https://www.tmd.go.th/api/xml/CAP", "country": "TH", "coverage": "Thailand (national warnings, TH edition)", "licence": "Public domain", "verified": true, "verified_note": "AUTHOR RULING 26 Sep 2026: this is Thailand's OFFICIAL warnings feed \u2014 Thai Meteorological Department (TMD), the registered alerting authority in the WMO Register of Alerting Authorities (OID 2.49.0.0.764.0, ISO TH), which lists exactly these CAP feed URLs (en + th). The feed itself declares <copyright>public domain</copyright>. Relayed verbatim per the CAP law; English feed used for the English UI, Thai feed (url_th) for the Thai edition. Flipped on the strength of that public-domain declaration \u2014 revert if a later reading disagrees.", "docs": "https://alertingauthority.wmo.int/authorities.php?recId=164 \u00b7 https://www.tmd.go.th/en/CAP", "note": "The country-edition warnings relay (author's mission, 12 Aug 2026; feed found + verified 26 Sep 2026). The feed is an RSS INDEX of CAP alerts (each <item> an alert, full CAP XML behind its <link>); parseCAP's RSS branch relays each item's headline + time verbatim. CORS-LESS like GDACS: it fetches via CapacitorHttp on the phones (native) and FAILS CLOSED in a browser (file:// or hosted PWA), where the app shows an honest 'works in the installed app only' note."}, {"name": "PAGASA CAP (Philippines)", "url": "https://publicalert.pagasa.dost.gov.ph/feeds/", "country": "PH", "coverage": "Philippines (national warnings: tropical cyclone alerts, general flood advisories)", "licence": "CC-BY-4.0", "verified": true, "verified_note": "AUTHOR RULING 29 Sep 2026: this is the Philippines' OFFICIAL warnings feed \u2014 PAGASA (DOST), the registered alerting authority in the WMO Register of Alerting Authorities (OID 2.49.0.0.608.0, ISO PH, recId 127), which lists exactly this CAP feed URL. The feed is an Atom index (each <entry> = one alert; full CAP XML behind its application/cap+xml <link>) and declares in its own <rights>: 'Copyright, Philippine Atmospheric Geophysical and Astronomical Services Administration. Licensed under CC BY 4.0.' \u2014 attribution rendered with every relayed alert (live.js prints the source name under the list). Relayed verbatim per the CAP law. Flipped on the strength of that CC-BY 4.0 declaration; revert if a later reading disagrees. parseCAP's Atom branch handles the shape.", "docs": "https://alertingauthority.wmo.int/authorities.php?recId=127 \u00b7 https://publicalert.pagasa.dost.gov.ph/feeds/", "note": "CORS-less like TMD: fetched via CapacitorHttp in the installed app; fails closed in a browser."}, {"name": "BMKG (Indonesia)", "url": "https://www.bmkg.go.id/alerts/nowcast/en", "url_id": "https://www.bmkg.go.id/alerts/nowcast/id", "country": "ID", "warning_format": "bmkg", "coverage": "Indonesia: short-term weather warnings down to district level", "licence": "BMKG Open Data warning feed terms (visible source attribution required)", "verified": true, "retrieved": "2026-11-28", "docs": "https://data.bmkg.go.id/peringatan-dini-cuaca/", "attribution_in_app": "BMKG (Badan Meteorologi, Klimatologi, dan Geofisika)", "note": "Published RSS indexes and same-origin CAP details in Indonesian and English. 60 requests/minute/IP. Only CAP areas containing the selected point are shown. Provider documentation checked; device payload test pending."}, {"name": "ECCC (Canada)", "url": "https://api.weather.gc.ca/collections/weather-alerts/items", "country": "CA", "warning_format": "eccc", "coverage": "Canada: MSC GeoMet weather alerts for the selected point", "licence": "Environment and Climate Change Canada Data Services End-use Licence v2.1.1", "verified": true, "retrieved": "2026-11-28", "docs": "https://api.weather.gc.ca/collections/weather-alerts/queryables?f=html", "terms_url": "https://eccc-msc.github.io/open-data/licence/readme_en/", "attribution_in_app": "Environment and Climate Change Canada (ECCC)", "note": "GeoJSON query by bounding box, then point-in-polygon locally. Official English or French text is reproduced without alteration. Provider documentation checked; device payload test pending."}, {"name": "Hong Kong Observatory", "url": "https://data.weather.gov.hk/weatherAPI/opendata/weather.php", "country": "HK", "warning_format": "hko", "coverage": "Hong Kong: Observatory weather warning summaries and bulletins", "licence": "DATA.GOV.HK Terms and Conditions (source and ownership acknowledgement)", "verified": true, "retrieved": "2026-11-28", "docs": "https://data.gov.hk/en-data/dataset/hk-hko-rss-weather-warning-information", "terms_url": "https://data.gov.hk/en/terms-and-conditions", "attribution_in_app": "Hong Kong Observatory / Hong Kong SAR Government / DATA.GOV.HK", "note": "Official summary (warnsum) and full warning information (warningInfo) in English, Traditional Chinese, and Simplified Chinese. Attribution acknowledges government ownership. Provider documentation checked; device payload test pending."}, {"name": "GDACS", "url": "https://www.gdacs.org/xml/rss.xml", "coverage": "global (near-real-time disaster events: tropical cyclones, floods, droughts, wildfires)", "licence": "CC-BY-4.0", "verified": true, "docs": "https://www.gdacs.org/", "note": "The Global Weather News TOUR (author, 12 Aug 2026; second ruling same day: the WHOLE feed relays \u2014 earthquakes and volcanoes included, and coordinate-less events ride in the panel beside the globe rather than being pinned to a place they never reported). Fetch is reader-initiated; each event relayed with its GDACS alert level and time. FAIL-CLOSED until the author's terms pass.", "attribution_in_app": "Data: GDACS \u2014 European Commission (JRC) / UN OCHA, CC-BY 4.0", "verified_note": "AUTHOR RULING 26 Sep 2026: GDACS content is CC-BY 4.0 (EC/UN); attribution rendered in the news card. NOTE: the RSS feed lacks CORS, so it fetches via CapacitorHttp on native; a plain browser fails closed to baked."}, {"name": "Machine translation (LibreTranslate-compatible)", "url": "https://libretranslate.example.invalid", "coverage": "runtime MT of live/news text when the app language is not English (author's ruling, 12 Aug 2026)", "licence": "depends on the instance \u2014 SELF-HOSTING RECOMMENDED (LibreTranslate server is AGPLv3; public instances have their own terms/keys)", "verified": false, "docs": "https://libretranslate.com / https://github.com/LibreTranslate/LibreTranslate", "note": "Under 1History's MT law: a machine translation ADMITS IT IS ONE \u2014 every translated string wears the MT badge, and a WARNING is never replaced by its translation, only accompanied (original always first). Degradable: unverified or unreachable means the English stands. The URL is a placeholder until the author picks and terms-reads an instance (or self-hosts, which fits the mission). FAIL-CLOSED."}, {"name": "Open-Meteo Archive (ERA5)", "url": "https://archive-api.open-meteo.com", "coverage": "global (reanalysis history)", "licence": "CC-BY-4.0 (Open-Meteo non-commercial tier)", "kind": "historical", "verified": true, "verified_note": "AUTHOR RULING 26 Sep 2026 (free-only): same provider/terms as the verified Open-Meteo forecast API; powers Recent + Historical tabs.", "docs": "https://open-meteo.com/en/docs/historical-weather-api"}, {"name": "OpenWeatherMap weather map tiles 1.0", "url": "https://tile.openweathermap.org/map/{layer}/{z}/{x}/{y}.png", "coverage": "global (raster overlay: temperature, precipitation, clouds, wind \u2014 reprojected onto the globe / Equal Earth)", "licence": "OpenWeatherMap (CC-BY-SA 4.0 data; free plan permits use with attribution)", "kind": "raster", "key_policy": "USER-SUPPLIED. No key ships in the binary. Each reader pastes their own free OWM key in Settings; it is stored on their device only (localStorage) and never leaves it except as the appid on tile requests to OpenWeatherMap. Each reader draws on their OWN OWM quota (free tier: 60 req/min, 1,000,000 req/month) \u2014 this is what makes the layer scale to any number of users, and keeps the app secret-free (\u00a71).", "verified": true, "verified_note": "AUTHOR RULING 26 Sep 2026: OWM free-tier weather-map tiles cleared for the free-only app, attribution rendered on the map. The app ships NO key (user-supplied, on-device only) so distribution carries no OWM credential and each reader accepts OWM's terms at their own key sign-up. REVISIT before any paid/premium version \u2014 a commercial tier needs a paid OWM plan.", "docs": "https://openweathermap.org/api/weathermaps \u00b7 https://openweathermap.org/price", "note": "The scalable replacement for our own per-coordinate Open-Meteo grid, which tripped Open-Meteo's minutely limit and could not scale (author, 26 Sep 2026). Loads under the raster-layer amendment (Art. I): a layer the reader switches on, never the base map; tiles load only for the current view while active; cached in memory for the session only, never retained or re-served; fail-closed \u2014 off, keyless, unreachable or offline, the baked map and our own grid/animated-wind overlay stand. Tiles are Web-Mercator (EPSG:3857) and are warp-drawn to match the globe/EE projection.", "attribution_in_app": "Weather \u00a9 OpenWeatherMap (rendered on the map whenever a raster layer is active)"}];      // baked from PROVENANCE.json by build_weather.py
   var UA = "Weatherglass/1.0 (contact: hello@weatherglass.live)";
   var DOW = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 
@@ -2973,16 +2973,221 @@ document.addEventListener("visibilitychange", ()=>{ if(document.hidden) savePref
 
   /* ---------- the national warnings door (country editions) ---------- */
   function S(key, fallback) { return (window.WXSTR ? window.WXSTR(key, fallback) : fallback); }
+  var warningRequests = new WeakMap();
+  var bmkgChecks = new Map();
+
+  function readWarning(url, format) {
+    return httpGet(url, { headers: { "User-Agent": UA } }).then(function (r) {
+      if (!r.ok) throw new Error("warning feed HTTP " + r.status);
+      return r[format]();
+    });
+  }
+  function warningXML(xml, root) {
+    var doc = new DOMParser().parseFromString(xml, "application/xml");
+    if (doc.documentElement.localName !== root || doc.getElementsByTagName("parsererror").length) {
+      throw new Error("invalid warning XML");
+    }
+    return doc.documentElement;
+  }
+  function xmlChildren(node, name) {
+    return Array.from(node.children).filter(function (child) { return child.localName === name; });
+  }
+  function xmlValue(node, name) {
+    var child = xmlChildren(node, name)[0];
+    return child ? child.textContent.trim() : "";
+  }
+
+  // Both CAP and GeoJSON areas are checked against the selected point. GeoJSON rings may have holes.
+  function insideWarningRing(point, ring) {
+    if (!Array.isArray(ring) || ring.length < 4 || ring.some(function (p) {
+      return !Array.isArray(p) || !Number.isFinite(p[0]) || !Number.isFinite(p[1]);
+    })) throw new Error("invalid warning polygon");
+    var x = point.lng, y = point.lat, inside = false;
+    for (var i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+      var a = ring[j], b = ring[i];
+      if (a[0] === b[0] && a[1] === b[1]) continue;
+      var cross = (x - a[0]) * (b[1] - a[1]) - (y - a[1]) * (b[0] - a[0]);
+      if (Math.abs(cross) < 1e-10 && x >= Math.min(a[0], b[0]) && x <= Math.max(a[0], b[0]) &&
+          y >= Math.min(a[1], b[1]) && y <= Math.max(a[1], b[1])) return true;
+      if ((a[1] > y) !== (b[1] > y) && x < a[0] + (b[0] - a[0]) * (y - a[1]) / (b[1] - a[1])) inside = !inside;
+    }
+    return inside;
+  }
+  function insideWarningPolygon(point, rings) {
+    if (!Array.isArray(rings) || !rings.length) throw new Error("missing warning rings");
+    return insideWarningRing(point, rings[0]) && !rings.slice(1).some(function (ring) {
+      return insideWarningRing(point, ring);
+    });
+  }
+
+  function bmkgLinks(xml, feedUrl) {
+    var channel = xmlChildren(warningXML(xml, "rss"), "channel")[0];
+    if (!channel) throw new Error("missing BMKG channel");
+    var feed = new URL(feedUrl);
+    return Array.from(new Set(xmlChildren(channel, "item").map(function (item) {
+      var href = xmlValue(item, "link");
+      if (!href) throw new Error("missing BMKG detail link");
+      var url = new URL(href, feed);
+      if (url.origin !== feed.origin || !url.pathname.startsWith(feed.pathname + "/") ||
+          !url.pathname.endsWith("_alert.xml") || url.username || url.password) throw new Error("unexpected BMKG detail URL");
+      return url.href;
+    })));
+  }
+  function bmkgAlert(xml, lang) {
+    var root = warningXML(xml, "alert");
+    var status = xmlValue(root, "status"), scope = xmlValue(root, "scope"), kind = xmlValue(root, "msgType");
+    if (!status || !scope || !kind) throw new Error("missing CAP alert metadata");
+    if (status !== "Actual" || scope !== "Public" || !["Alert", "Update", "Cancel"].includes(kind)) return null;
+    var id = xmlValue(root, "identifier"), sender = xmlValue(root, "sender"), sent = xmlValue(root, "sent");
+    if (!id || !sender || !Number.isFinite(Date.parse(sent))) throw new Error("missing CAP alert identity");
+    var references = xmlValue(root, "references").split(/\s+/).filter(Boolean);
+    if (kind !== "Alert" && (!references.length || references.some(function (ref) { return ref.split(",").length !== 3; }))) {
+      throw new Error("missing CAP references");
+    }
+    var info = xmlChildren(root, "info");
+    var preferred = info.filter(function (item) {
+      return (xmlValue(item, "language") || "en").toLowerCase().split("-")[0] === lang;
+    });
+    if (kind !== "Cancel" && !info.length) throw new Error("missing CAP warning information");
+    return { key: [sender, id, sent].join(","), references: references, alerts: (kind === "Cancel" ? [] : preferred.length ? preferred : info).map(function (item) {
+      var areas = xmlChildren(item, "area");
+      var polygons = areas.flatMap(function (area) {
+        return xmlChildren(area, "polygon").map(function (polygon) {
+          return polygon.textContent.trim().split(/\s+/).map(function (pair) {
+            var coords = pair.split(",");
+            return coords.length === 2 && coords.every(Boolean) ? [Number(coords[1]), Number(coords[0])] : [];
+          });
+        });
+      });
+      var expires = xmlValue(item, "expires"), headline = xmlValue(item, "headline") || xmlValue(item, "event");
+      if (!headline || !polygons.length || !Number.isFinite(Date.parse(expires))) throw new Error("incomplete BMKG warning");
+      return { headline: headline, body: [xmlValue(item, "description"), xmlValue(item, "instruction")].filter(Boolean),
+               area: areas.map(function (area) { return xmlValue(area, "areaDesc"); }).filter(Boolean).join("; "),
+               expires: expires, sent: sent, polygons: polygons };
+    }) };
+  }
+  function bmkgWarnings(source, point, lang) {
+    var url = lang === "id" ? source.url_id : source.url;
+    var check = bmkgChecks.get(url);
+    if (!check || Date.now() - check.started >= 60000) {
+      check = { started: Date.now() };
+      check.result = readWarning(url, "text").then(async function (xml) {
+        var links = bmkgLinks(xml, url);
+        var messages = [];
+        for (var i = 0; i < links.length; i += 4) {
+          var batch = await Promise.all(links.slice(i, i + 4).map(function (link) {
+            return readWarning(link, "text").then(function (detail) { return bmkgAlert(detail, lang === "id" ? "id" : "en"); });
+          }));
+          messages.push.apply(messages, batch.filter(Boolean));
+        }
+        return { messages: messages, checked: new Date() };
+      });
+      bmkgChecks.set(url, check);
+    }
+    return check.result.then(function (result) {
+      var superseded = new Set(result.messages.flatMap(function (message) { return message.references; }));
+      var alerts = result.messages.filter(function (message) { return !superseded.has(message.key); }).flatMap(function (message) {
+        return message.alerts.filter(function (alert) {
+          return Date.parse(alert.expires) > Date.now() && alert.polygons.some(function (polygon) {
+            return insideWarningRing(point, polygon);
+          });
+        });
+      });
+      return { alerts: alerts, checked: result.checked };
+    });
+  }
+
+  function ecccAlerts(data, point, lang) {
+    if (!data || data.type !== "FeatureCollection" || !Array.isArray(data.features) ||
+        (data.links || []).some(function (link) { return link.rel === "next"; })) throw new Error("incomplete ECCC feature collection");
+    var alerts = new Map();
+    for (var feature of data.features) {
+      var p = feature.properties, geometry = feature.geometry;
+      if (!p || !geometry || !["Polygon", "MultiPolygon"].includes(geometry.type)) throw new Error("invalid ECCC feature");
+      var expires = Date.parse(p.expiration_datetime);
+      if (!Number.isFinite(expires)) throw new Error("missing ECCC expiration");
+      if (expires <= Date.now() || /^(cancel(?:led|ed|lation)?|ended|expired)$/i.test(p.status_en || "")) continue;
+      var polygons = geometry.type === "Polygon" ? [geometry.coordinates] : geometry.coordinates;
+      if (!polygons.some(function (rings) { return insideWarningPolygon(point, rings); })) continue;
+      // Keep the whole bulletin in one official language; do not mix headings and body text across languages.
+      var use = lang === "fr" && p.alert_text_fr ? "fr" : p.alert_text_en ? "en" : "fr";
+      var body = p["alert_text_" + use], headline = p["alert_name_" + use];
+      if (typeof body !== "string" || !body.trim() || typeof headline !== "string" || !headline.trim()) {
+        throw new Error("missing ECCC bulletin");
+      }
+      var alert = { headline: headline, body: [body], area: p["feature_name_" + use],
+                    expires: p.expiration_datetime, sent: p.publication_datetime };
+      alerts.set(JSON.stringify([alert.headline, body, alert.sent, alert.expires]), alert);
+    }
+    return Array.from(alerts.values());
+  }
+  function ecccWarnings(source, point, lang) {
+    var pad = 0.001;
+    var bbox = [point.lng - pad, point.lat - pad, point.lng + pad, point.lat + pad].map(function (n) { return n.toFixed(4); });
+    return readWarning(source.url + "?f=json&limit=100&bbox=" + bbox.join(","), "json").then(function (data) {
+      return { alerts: ecccAlerts(data, point, lang), checked: new Date() };
+    });
+  }
+
+  function hkoSummaries(data) {
+    if (!data || typeof data !== "object" || Array.isArray(data)) throw new Error("invalid HKO summary");
+    return Object.entries(data).filter(function ([code, row]) {
+      if (!/^W[A-Z0-9]+$/.test(code) || !row || typeof row.name !== "string" || !row.name ||
+          !["ISSUE", "REISSUE", "CANCEL", "EXTEND", "UPDATE"].includes(row.actionCode)) throw new Error("invalid HKO warning");
+      var expires = Date.parse(row.expireTime);
+      if (row.expireTime && !Number.isFinite(expires)) throw new Error("invalid HKO expiration");
+      return row.actionCode !== "CANCEL" && row.code !== "CANCEL" && (!row.expireTime || expires > Date.now());
+    });
+  }
+  function hkoAlerts(summary, bulletin) {
+    if (!bulletin || typeof bulletin !== "object" || Array.isArray(bulletin) ||
+        (bulletin.details !== undefined && !Array.isArray(bulletin.details))) throw new Error("invalid HKO bulletin");
+    return summary.map(function ([code, row]) {
+      var detail = (bulletin.details || []).find(function (item) { return item && item.warningStatementCode === code; });
+      if (detail && (!Array.isArray(detail.contents) || detail.contents.some(function (line) { return typeof line !== "string"; }))) {
+        throw new Error("invalid HKO bulletin contents");
+      }
+      return { headline: row.name, body: detail ? detail.contents : [], expires: row.expireTime, sent: row.issueTime };
+    });
+  }
+  function hkoWarnings(source, lang) {
+    var suffix = "&lang=" + (lang === "zh-Hant" ? "tc" : lang === "zh" ? "sc" : "en");
+    return readWarning(source.url + "?dataType=warnsum" + suffix, "json").then(function (data) {
+      var summary = hkoSummaries(data);
+      if (!summary.length) return { alerts: [], checked: new Date() };
+      return readWarning(source.url + "?dataType=warningInfo" + suffix, "json").then(function (bulletin) {
+        return { alerts: hkoAlerts(summary, bulletin), checked: new Date() };
+      });
+    });
+  }
+
+  function drawOfficialWarnings(box, source, result) {
+    var attribution = esc(source.attribution_in_app);
+    if (source.country === "HK") attribution = "© " + attribution;
+    var credit = '<small><a href="' + esc(source.docs) + '" target="_blank" rel="noopener">' + attribution + "</a>";
+    if (source.terms_url) credit += ' · <a href="' + esc(source.terms_url) + '" target="_blank" rel="noopener">' + esc(source.licence) + "</a>";
+    credit += " · " + esc(fmtStamp(result.checked)) + "</small>";
+    var html = result.alerts.map(function (alert) {
+      var text = "⚠ " + esc(alert.headline) + (alert.area ? "<br><small>" + esc(alert.area) + "</small>" : "") +
+        (alert.expires ? "<br><small>" + esc(S("until", "until")) + " " + esc(new Date(alert.expires).toLocaleString()) + "</small>" : "");
+      if (alert.sent && Number.isFinite(Date.parse(alert.sent))) text += "<br><small>" + esc(new Date(alert.sent).toLocaleString()) + "</small>";
+      if (!alert.body.length) return '<div class="wx-alert">' + text + "</div>";
+      return '<details class="wx-alert"><summary>' + text + "</summary>" + alert.body.map(function (paragraph) {
+        return '<p style="white-space:pre-wrap">' + esc(paragraph) + "</p>";
+      }).join("") + "</details>";
+    }).join("");
+    render(box, (html || esc(S("no_natl_alerts", "No warnings currently in force."))) + "<br>" + credit);
+  }
+
   function natlFetch(box) {
     var ed = window.WX_EDITION;
     if (!ed || !ed.warnings_feed) return;
     box.hidden = false;
-    // National feeds are keyed by ISO country in PROVENANCE (TMD → TH, PAGASA → PH …). The point's
-    // country picks the feed; a country with no whitelisted feed gets an honest note, never a
-    // foreign country's warnings. (US point warnings ride with the Daily update.)
-    // The point's ISO country picks the feed (TMD → TH, PAGASA → PH). No matching whitelisted feed →
-    // an honest note naming the country, never a foreign country's warnings. (US point warnings ride
-    // with the Daily update, drawn straight from the NWS points response.)
+    var point = window.activeEvents && window.activeEvents[0];
+    var request = {};
+    warningRequests.set(box, request);
+    function current() { return warningRequests.get(box) === request && (!point || (window.activeEvents || [])[0] === point); }
+    // The selected point's jurisdiction picks the feed. US point alerts are shown with the live forecast.
     var cc = (window.WX_COUNTRY_OF ? window.WX_COUNTRY_OF() : null);
     var nm = (window.WX_COUNTRY_NAME ? window.WX_COUNTRY_NAME() : null) || cc || "?";
     var s = cc ? SOURCES.filter(function (x) { return x.country === cc; })[0] : null;
@@ -2996,14 +3201,29 @@ document.addEventListener("visibilitychange", ()=>{ if(document.hidden) savePref
       return;
     }
     render(box, "<em>" + esc(S("fetching", "Fetching…")) + "</em>");
+    if (s.warning_format) {
+      var lang = document.documentElement.lang || "en";
+      return Promise.resolve().then(function () {
+        if (!point || !Number.isFinite(point.lat) || !Number.isFinite(point.lng)) throw new Error("missing warning location");
+        if (s.warning_format === "bmkg") return bmkgWarnings(s, point, lang);
+        if (s.warning_format === "eccc") return ecccWarnings(s, point, lang);
+        if (s.warning_format === "hko") return hkoWarnings(s, lang);
+        throw new Error("unknown warning format");
+      }).then(function (result) {
+        if (current()) drawOfficialWarnings(box, s, result);
+      }).catch(function () {
+        if (current()) render(box, "<em>" + esc(S("warn_unavail", "Warnings unavailable.")) + " · " + esc(s.name) + "</em>");
+      });
+    }
     var feedUrl = (appLang() === "th" && s.url_th) ? s.url_th : s.url;   // TMD publishes en + th indexes
-    httpGet(feedUrl, { headers: { "User-Agent": UA } })
-      .then(function (r) { return r.text(); })
+    return readWarning(feedUrl, "text")
       .then(function (x) {
+        if (!current()) return;
         var alerts = parseCAP(x, ed.lang);
         if (alerts === null) throw new Error("shape");
         if (!alerts.length) { render(box, esc(S("no_natl_alerts", "No warnings currently in force."))); return; }
         var draw = function () {
+          if (!current()) return;
           render(box, alerts.slice(0, 6).map(function (a) {
             return "<div class=\"wx-alert\">⚠ " + esc(a.headline) +
                    (a.expires ? " · " + esc(S("until", "until")) + " " + esc(String(a.expires).slice(0, 16).replace("T", " ")) : "") +
@@ -3023,8 +3243,9 @@ document.addEventListener("visibilitychange", ()=>{ if(document.hidden) savePref
           draw();
         });
       })
-      .catch(function () { render(box, "<em>" + esc(S("natl_cors",
-        "National warnings work in the installed app only — the official feed can't be read from a browser (no CORS).")) + "</em>"); });
+      .catch(function () {
+        if (current()) render(box, "<em>" + esc(S("warn_unavail", "Warnings unavailable.")) + " · " + esc(s.name) + "</em>");
+      });
   }
 
   /* ---------- the news tour door ---------- */
