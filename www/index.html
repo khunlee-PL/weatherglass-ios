@@ -1203,7 +1203,7 @@ function wxNearestStation(){ if(!cardLoc) return null; let best=null,bd=Infinity
 const NWS_CARIBBEAN_STATIONS = {"San Juan L M Marin AP":"PR", "Charlotte Amalie AP":"VI", "Christiansted AP":"VI"};
 window.WX_COUNTRY_OF = function(){ const b=wxNearestStation(); if(!b) return null;
   const nm=(b[4]||"").replace(/_/g," ");
-  if(nm==="United States" && Object.hasOwn(NWS_CARIBBEAN_STATIONS,b[3])) return NWS_CARIBBEAN_STATIONS[b[3]];
+  if(nm==="United States" && Object.prototype.hasOwnProperty.call(NWS_CARIBBEAN_STATIONS,b[3])) return NWS_CARIBBEAN_STATIONS[b[3]];
   return NAME2ISO[nm==="Hong Kong China" ? "Hong Kong" : nm]||null; };
 window.WX_COUNTRY_NAME = function(){ const b=wxNearestStation(); if(!b) return null;
   return (b[4]||"").replace(/_/g," ")||null; };                          // readable country name for the message
@@ -1397,7 +1397,7 @@ document.getElementById("scrim").addEventListener("click",()=>openSettings(false
   document.addEventListener("keydown",e=>{ if(e.key==="Escape") ov.hidden=true; });
 })();
 // ---------- disclaimer: accepted once per build (BUILD_ID changes with every shipped update) ----------
-const BUILD_ID="2026-11-28-c6e3fba0";
+const BUILD_ID="2026-11-28-e6f3d404";
 const DISC_KEY="1w.disclaimer.accepted";
 function showDisclaimer(force){
   const ov=document.getElementById("disclaimer"); if(!ov) return;
